@@ -92,7 +92,8 @@ signal V8					: std_logic;
 signal NMI_n				: std_logic := '1';
 signal RW_n					: std_logic;
 signal RnW 					: std_logic;
-signal A						: std_logic_vector(15 downto 0);
+-- FES: connect the entire T65 address port. Only the low bits are decoded.
+signal A : std_logic_vector(23 downto 0);
 signal ADR					: std_logic_vector(15 downto 0);
 signal cpuDin				: std_logic_vector(7 downto 0);
 signal cpuDout				: std_logic_vector(7 downto 0);
@@ -176,8 +177,7 @@ port map(
 		VDA => open,
 		VPA => open,				
 		R_W_n => RW_n,
-		A(23 downto 16) => open,
-		A(15 downto 0) => A,
+		A => A,
 		DI => cpuDin,
 		DO => cpuDout
 		);
@@ -210,56 +210,60 @@ Phi2_O <= PHI2;
 
 	
 -- Program ROMs
-N1: entity work.dpram generic map (11,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+N1: entity work.dpram generic map (11,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom1_cs,
 	address_a => dn_addr(10 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
 	clock_b => clk6,
 	address_b => ADR(10 downto 0),
-	q_b(3 downto 0) => rom3_dout(3 downto 0)
+	q_b => rom3_dout(3 downto 0)
 );
 
-K1: entity work.dpram generic map (11,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+K1: entity work.dpram generic map (11,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom2_cs,
 	address_a => dn_addr(10 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
 	clock_b => clk6,
 	address_b => ADR(10 downto 0),
-	q_b(3 downto 0) => rom3_dout(7 downto 4)
+	q_b => rom3_dout(7 downto 4)
 );
 		
-M1: entity work.dpram generic map (11,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+M1: entity work.dpram generic map (11,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom3_cs,
 	address_a => dn_addr(10 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
 	clock_b => clk6,
 	address_b => ADR(10 downto 0),
-	q_b(3 downto 0) => rom4_dout(3 downto 0)
+	q_b => rom4_dout(3 downto 0)
 );		
 
-L1: entity work.dpram generic map (11,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+L1: entity work.dpram generic map (11,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom4_cs,
 	address_a => dn_addr(10 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
 	clock_b => clk6,
 	address_b => ADR(10 downto 0),
-	q_b(3 downto 0) => rom4_dout(7 downto 4)
+	q_b => rom4_dout(7 downto 4)
 );
 
 -- ROM data mux

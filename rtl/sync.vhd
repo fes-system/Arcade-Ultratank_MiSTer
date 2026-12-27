@@ -21,7 +21,7 @@ use IEEE.STD_LOGIC_UNSIGNED.all;
 entity synchronizer is 
 port(		
 			clk_12		: in	std_logic;
-			clk_6			: buffer	std_logic;
+			clk_6			: buffer	std_logic := '0'; -- FES: start the toggle divider in a known state.
 			hcount		: out	std_logic_vector(8 downto 0);
 			vcount		: out	std_logic_vector(7 downto 0);
 		   hsync			: out	std_logic;
@@ -113,16 +113,17 @@ end process;
 
 -- Many Atari raster games use a prom to decode vertical sync signals
 -- This could be replaced by combinatorial logic
-P8: entity work.dpram generic map (9,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+P8: entity work.dpram generic map (9,4)
 port map(
 	clock_a   => clk_12,
 	wren_a    => dn_wr and rom_sync_prom_cs,
 	address_a => dn_addr(8 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
-	clock_b => clk_12, 
+	clock_b => clk_12,
 	address_b => '1' & sync_reg(3) & V128 & V64 & V32 & V16 & V8 & V4 & V2,
-	q_b(3 downto 0) => sync_bus
+	q_b => sync_bus
 		);
 
 -- Register fed by the sync PROM, in the original hardware this also creates the complements of these signals

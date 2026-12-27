@@ -95,56 +95,60 @@ H256_n <= not(Hcount(8));
 P6_R5sum <= DMA_n + VCount; 
 
 -- Motion object PROMs
-N6: entity work.dpram generic map (10,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+N6: entity work.dpram generic map (10,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom_mot_n6_cs,
 	address_a => dn_addr(9 downto 0),
-	data_a    => dn_data,
-	
+	data_a    => dn_data(3 downto 0),
+
 	clock_b   => clk6,
 	address_b => PRAM(2) & PRAM(7 downto 3) & P6_R5sum(3 downto 0),
-	q_b(3 downto 0) => Vid(4 downto 1)
+	q_b => Vid(4 downto 1)
 );
 
-M6: entity work.dpram generic map (10,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+M6: entity work.dpram generic map (10,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom_mot_m6_cs,
 	address_a => dn_addr(9 downto 0),
-	data_a    => dn_data,
-	
+	data_a    => dn_data(3 downto 0),
+
 	clock_b => clk6,
 	address_b => PRAM(2) & PRAM(7 downto 3) & P6_R5sum(3 downto 0),
-	q_b(3 downto 0) => Vid(8 downto 5)
+	q_b => Vid(8 downto 5)
 );
 
-L6: entity work.dpram generic map (10,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+L6: entity work.dpram generic map (10,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom_mot_l6_cs,
 	address_a => dn_addr(9 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
 	clock_b => clk6,
 	address_b => PRAM(2) & PRAM(7 downto 3) & P6_R5sum(3 downto 0),
-	q_b(3 downto 0) => Vid(12 downto 9)
+	q_b => Vid(12 downto 9)
 );
 
-K6: entity work.dpram generic map (10,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+K6: entity work.dpram generic map (10,3)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom_mot_k6_cs,
 	address_a => dn_addr(9 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(2 downto 0),
 
 	clock_b => clk6,
 	address_b => PRAM(2) & PRAM(7 downto 3) & P6_R5sum(3 downto 0),
-	q_b(2 downto 0) => Vid(15 downto 13)
+	q_b => Vid(15 downto 13)
 );
 	
 -- Some glue logic

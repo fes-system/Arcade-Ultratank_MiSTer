@@ -1,0 +1,2 @@
+# No core-specific exceptions. Every new finding needs review.
+version = 1

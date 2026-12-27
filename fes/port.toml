@@ -1,0 +1,29 @@
+# FES DE25 MiSTer port (ADR 0011).
+version = 1
+core_id = "mister.ultratank"
+project = "Arcade-Ultratank"
+system = "arcade"
+family_id = "arcade"
+label = "Ultra Tank (arcade)"
+description = "Ultra Tank arcade hardware for MiSTer. Requires an MRA file and the matching MAME ROM set."
+core_class = "arcade"
+standing = "experimental"
+upstream_repo = "https://github.com/MiSTer-devel/Arcade-Ultratank_MiSTer"
+mirror_branch = "master"
+credits = [
+  "James Sweet (hardware model)",
+  "Aitor Pelaez (MiSTer port), Alan Steremberg (top-level design)",
+  "Daniel Wallner (T65 CPU) and the MiSTer-devel contributors"
+]
+interfaces = [{ id = "fes.mister-shell", major = 1, minor = 9 }]
+
+[media_profile]
+extensions = [".mra"]
+requires_media = true
+supports_saves = false
+
+[presentation]
+family_label = "Arcade"
+
+[licence]
+default = "GPL-3.0-only"  # Upstream LICENSE, for files without a licence header.
