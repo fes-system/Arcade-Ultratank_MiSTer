@@ -69,7 +69,8 @@ architecture rtl of CPU_mem is
 -- Clock signals
 signal cpu_clk				: std_logic;
 signal PHI1					: std_logic;
-signal PHI2					: std_logic;
+signal PHI2 : std_logic;
+signal ce_phi1, ce_phi2 : std_logic;
 
 -- Video scan signals
 signal H256					: std_logic;
@@ -159,10 +160,10 @@ V128 <= VCount(7);
 
 CPU: entity work.T65
 port map(
-		Enable => '1',
+		Enable => ce_phi1,
 		Mode => "00",
 		Res_n => reset_n,
-		Clk => phi1,
+		Clk => cpu_clk,
 		Rdy => '1',
 		Abort_n => '1',
 		IRQ_n => '1',
@@ -193,16 +194,21 @@ RnW <= (not RW_n);
 NMI_n <= ((not V32) or Test);
 
 -- DFF and logic used to generate the Write_n signal
-R10: process(H1, H2)
+-- FES: update on the pixel edge that raises H1.
+R10: process(clk6)
 begin
-	if rising_edge(H1) then
-		R10_Q <= (not H2);
-	end if;
+    if rising_edge(clk6) and HCount(0) = '0' then
+        R10_Q <= not H2;
+    end if;
 end process;
 Write_n <= (phi2 and R10_Q) nand RnW;
 
 
 -- CPU clock and phase 2 clock output
+-- FES: sample after pixel-edge memory updates at each H4 transition.
+cpu_clk <= not clk12;
+ce_phi1 <= '1' when clk6 = '1' and HCount(2 downto 0) = "000" else '0';
+ce_phi2 <= '1' when clk6 = '1' and HCount(2 downto 0) = "100" else '0';
 Phi2 <= H4;
 Phi1 <= (not PHI2);
 Phi1_O <= PHI1;
@@ -319,9 +325,9 @@ PRAM <= (not RAM_dout);
 
 
 -- Rising edge of phi2 clock latches inverted and non-inverted output of VRAM data bus into DMA and DMA_n complementary buses
-F5: process(phi2, PRAM)
+F5: process(clk12, ce_phi2, PRAM)
 begin
-	if rising_edge(phi2) then
+	if falling_edge(clk12) and ce_phi2 = '1' then
 			DMA <= PRAM;
 			DMA_n <= (not PRAM);
 	end if;
