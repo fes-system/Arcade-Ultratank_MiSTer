@@ -196,23 +196,18 @@ begin
 end process;
 
 
-LK9_10: process(Load_n, PRAM)
+-- FES: sample the decoder's rising load edges after the pixel update.
+LK9_10: process(clk12)
+    variable previous_load : std_logic_vector(4 downto 1) := (others => '1');
 begin
-	if rising_edge(Load_n(1)) then
-		Obj_bus(1) <= (not PRAM(7));
-	end if;
-	
-	if rising_edge(Load_n(2)) then
-		Obj_bus(2) <= (not PRAM(7));
-	end if;
-	
-	if rising_edge(Load_n(3)) then
-		Obj_bus(3) <= (not PRAM(7));
-	end if;
-	
-	if rising_edge(Load_n(4)) then
-		Obj_bus(4) <= (not PRAM(7));
-	end if;
+    if falling_edge(clk12) then
+        for index in 1 to 4 loop
+            if Load_n(index) = '1' and previous_load(index) = '0' then
+                Obj_bus(index) <= not PRAM(7);
+            end if;
+        end loop;
+        previous_load := Load_n(4 downto 1);
+    end if;
 end process;
 
 K9(4) <= Obj_bus(4) nand Object(4);
