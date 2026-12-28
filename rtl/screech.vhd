@@ -31,7 +31,7 @@ generic(
 			constant Dec2 : integer := 12
 			);
 port(		
-			Clk			: in  std_logic;  -- 750kHz from the horizontal line counter chain works well here
+			Clk, ce		: in  std_logic;  -- 750kHz from the horizontal line counter chain works well here
 			Noise			: in	std_logic;  -- Output from LFSR pseudo-random noise generator
 			Screech_out	: out std_logic	-- Screech output - single bit
 			);
@@ -39,14 +39,14 @@ end screech;
 
 architecture rtl of screech is
 
-signal Screech_count	: integer range 1000 to 11000;
-signal Screech_state	: std_logic;
+signal Screech_count	: integer range 0 to 11000 := 1000; -- FES: allow the last step below 1000.
+signal Screech_state	: std_logic := '0';
 
 begin
 
-Screech: process(Clk, Screech_state)
+Screech: process(Clk, ce, Screech_state)
 begin
-	if rising_edge(Clk) then
+	if rising_edge(Clk) and ce = '1' then
 		if screech_state = '1' then -- screech_state is 1, counter is rising
 			if noise = '1' then 	-- Noise signal from LFSR, when high increases the slope of the rising ramp
 				screech_count <= screech_count + inc2;

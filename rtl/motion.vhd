@@ -64,6 +64,8 @@ signal P7_out			: std_logic_vector(9 downto 0) := (others => '1');
 signal R4_in			: std_logic_vector(3 downto 0) := (others => '0');
 signal R4_out			: std_logic_vector(9 downto 0) := (others => '1');
 
+-- FES: preserve the position gate from before each pixel edge.
+signal inhibit_before : std_logic_vector(4 downto 1);
 signal Object1_Hpos	: std_logic_vector(7 downto 0) := (others => '0');
 signal Object2_Hpos	: std_logic_vector(7 downto 0) := (others => '0');
 signal Object3_Hpos	: std_logic_vector(7 downto 0) := (others => '0');
@@ -84,6 +86,12 @@ signal Vid				: std_logic_vector(15 downto 1) := (others => '0');
 
 begin
 phi1 <= (not phi2);
+capture_inhibit: process(clk12)
+begin
+    if rising_edge(clk12) then
+        inhibit_before <= Object4_Inh & Object3_Inh & Object2_Inh & Object1_Inh;
+    end if;
+end process;
 
 H8 <= Hcount(3);
 H16 <= Hcount(4);
@@ -95,56 +103,60 @@ H256_n <= not(Hcount(8));
 P6_R5sum <= DMA_n + VCount; 
 
 -- Motion object PROMs
-N6: entity work.dpram generic map (10,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+N6: entity work.dpram generic map (10,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom_mot_n6_cs,
 	address_a => dn_addr(9 downto 0),
-	data_a    => dn_data,
-	
+	data_a    => dn_data(3 downto 0),
+
 	clock_b   => clk6,
 	address_b => PRAM(2) & PRAM(7 downto 3) & P6_R5sum(3 downto 0),
-	q_b(3 downto 0) => Vid(4 downto 1)
+	q_b => Vid(4 downto 1)
 );
 
-M6: entity work.dpram generic map (10,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+M6: entity work.dpram generic map (10,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom_mot_m6_cs,
 	address_a => dn_addr(9 downto 0),
-	data_a    => dn_data,
-	
+	data_a    => dn_data(3 downto 0),
+
 	clock_b => clk6,
 	address_b => PRAM(2) & PRAM(7 downto 3) & P6_R5sum(3 downto 0),
-	q_b(3 downto 0) => Vid(8 downto 5)
+	q_b => Vid(8 downto 5)
 );
 
-L6: entity work.dpram generic map (10,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+L6: entity work.dpram generic map (10,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom_mot_l6_cs,
 	address_a => dn_addr(9 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
 	clock_b => clk6,
 	address_b => PRAM(2) & PRAM(7 downto 3) & P6_R5sum(3 downto 0),
-	q_b(3 downto 0) => Vid(12 downto 9)
+	q_b => Vid(12 downto 9)
 );
 
-K6: entity work.dpram generic map (10,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+K6: entity work.dpram generic map (10,3)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom_mot_k6_cs,
 	address_a => dn_addr(9 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(2 downto 0),
 
 	clock_b => clk6,
 	address_b => PRAM(2) & PRAM(7 downto 3) & P6_R5sum(3 downto 0),
-	q_b(2 downto 0) => Vid(15 downto 13)
+	q_b => Vid(15 downto 13)
 );
 	
 -- Some glue logic
@@ -206,18 +218,23 @@ end process;
 
 -- Object 1 video shift register
 -- This combines two 74165s at locations N7 and N8 on the PCB
-N7_8: process(clk6, Object1_Inh, Load_n, Vid)
+N7_8: process(clk12)
+    variable previous_load : std_logic := '1';
 begin
-	if Load_n(5) = '0' then
-			Object1_reg <= Vid & '0'; -- Preload the register
-	elsif rising_edge(clk6) then
-		if Object1_Inh = '0' then
-			Object1_reg <= '0' & Object1_reg(15 downto 1);
-		end if;
-	end if;
+    -- Capture the PROM while selected and hold the outgoing byte on release.
+    if falling_edge(clk12) then
+        if Load_n(5) = '0' then
+            Object1_reg <= Vid & '0';
+        elsif previous_load = '0' then
+            null;
+        elsif clk6 = '1' and inhibit_before(1) = '0' then
+            Object1_reg <= '0' & Object1_reg(15 downto 1);
+        end if;
+        previous_load := Load_n(5);
+    end if;
 end process;
-Object(1) <= Object1_reg(0);
-Object_n(1) <= (not Object1_reg(0));
+Object(1) <= Object1_reg(0) and Load_n(5);
+Object_n(1) <= not (Object1_reg(0) and Load_n(5));
 
 
 -- Object 2 Horizontal position counter
@@ -239,18 +256,23 @@ begin
 end process;
 
 -- Object 2 video shift register
-M7_8: process(clk6, Load_n, Vid)
+M7_8: process(clk12)
+    variable previous_load : std_logic := '1';
 begin
-	if Load_n(6) = '0' then
-			Object2_reg <= Vid & '0'; -- Preload the register
-	elsif rising_edge(clk6) then
-		if Object2_Inh = '0' then
-			Object2_reg <= '0' & Object2_reg(15 downto 1);
-		end if;
-	end if;
+    -- Capture the PROM while selected and hold the outgoing byte on release.
+    if falling_edge(clk12) then
+        if Load_n(6) = '0' then
+            Object2_reg <= Vid & '0';
+        elsif previous_load = '0' then
+            null;
+        elsif clk6 = '1' and inhibit_before(2) = '0' then
+            Object2_reg <= '0' & Object2_reg(15 downto 1);
+        end if;
+        previous_load := Load_n(6);
+    end if;
 end process;
-Object(2) <= Object2_reg(0);
-Object_n(2) <= (not Object2_reg(0));
+Object(2) <= Object2_reg(0) and Load_n(6);
+Object_n(2) <= not (Object2_reg(0) and Load_n(6));
 
 
 -- Object 3 Horizontal position counter
@@ -272,18 +294,23 @@ begin
 end process;
 
 -- Object 3 video shift register
-L7_8: process(clk6, Object3_Inh, Load_n, Vid)
+L7_8: process(clk12)
+    variable previous_load : std_logic := '1';
 begin
-	if Load_n(7) = '0' then
-			Object3_reg <= Vid & '0'; -- Preload the register
-	elsif rising_edge(clk6) then
-		if Object3_Inh = '0' then
-			Object3_reg <= '0' & Object3_reg(15 downto 1);
-		end if;
-	end if;
+    -- Capture the PROM while selected and hold the outgoing byte on release.
+    if falling_edge(clk12) then
+        if Load_n(7) = '0' then
+            Object3_reg <= Vid & '0';
+        elsif previous_load = '0' then
+            null;
+        elsif clk6 = '1' and inhibit_before(3) = '0' then
+            Object3_reg <= '0' & Object3_reg(15 downto 1);
+        end if;
+        previous_load := Load_n(7);
+    end if;
 end process;
-Object(3) <= Object3_reg(0);
-Object_n(3) <= (not Object3_reg(0));
+Object(3) <= Object3_reg(0) and Load_n(7);
+Object_n(3) <= not (Object3_reg(0) and Load_n(7));
 
 
 -- Object 4 Horizontal position counter
@@ -305,17 +332,22 @@ begin
 end process;
 
 -- Object 4 video shift register
-K7_8: process(clk6, Object4_Inh, Load_n, Vid)
+K7_8: process(clk12)
+    variable previous_load : std_logic := '1';
 begin
-	if Load_n(8) = '0' then
-			Object4_reg <= Vid & '0'; -- Preload the register
-	elsif rising_edge(clk6) then
-		if Object4_Inh = '0' then
-			Object4_reg <= '0' & Object4_reg(15 downto 1);
-		end if;
-	end if;
+    -- Capture the PROM while selected and hold the outgoing byte on release.
+    if falling_edge(clk12) then
+        if Load_n(8) = '0' then
+            Object4_reg <= Vid & '0';
+        elsif previous_load = '0' then
+            null;
+        elsif clk6 = '1' and inhibit_before(4) = '0' then
+            Object4_reg <= '0' & Object4_reg(15 downto 1);
+        end if;
+        previous_load := Load_n(8);
+    end if;
 end process;
-Object(4) <= Object4_reg(0);
-Object_n(4) <= (not Object4_reg(0));
+Object(4) <= Object4_reg(0) and Load_n(8);
+Object_n(4) <= not (Object4_reg(0) and Load_n(8));
 
 end rtl;

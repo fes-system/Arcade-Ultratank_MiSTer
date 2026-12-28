@@ -22,7 +22,7 @@ use IEEE.STD_LOGIC_UNSIGNED.all;
 entity audio is 
 port(		
 			Clk_50				: in	std_logic;
-			Clk_6					: in  std_logic;
+			Clk_6, Clk12, v2_ce : in std_logic;
 			Reset_n				: in	std_logic;
 			Load_n				: in	std_logic_vector(8 downto 1);
 			Fire1					: in  std_logic;
@@ -33,7 +33,6 @@ port(
 			PRAM					: in	std_logic_vector(7 downto 0);
 			DBus_n				: in  std_logic_vector(7 downto 0);
 			HCount				: in  std_logic_vector(8 downto 0);
-			VCount				: in  std_logic_vector(7 downto 0);
 			Audio1				: out std_logic_vector(6 downto 0);
 			Audio2	   		: out std_logic_vector(6 downto 0)
 		);
@@ -43,8 +42,8 @@ architecture rtl of audio is
 
 signal reset						: std_logic;
 
-signal H4							: std_logic;
-signal V2							: std_logic;
+signal screech_ce : std_logic;
+
 
 signal Noise						: std_logic;
 signal Noise_Shift				: std_logic_vector(15 downto 0);
@@ -55,6 +54,7 @@ signal Explosion					: std_logic_vector(3 downto 0);
 
 signal Mtr1_Freq					: std_logic_vector(3 downto 0);
 signal Mtr2_Freq					: std_logic_vector(3 downto 0);
+signal Motor1_hold, Motor2_hold : std_logic_vector(3 downto 0);
 signal Motor1_speed				: std_logic_vector(3 downto 0);
 signal Motor1_snd					: std_logic_vector(5 downto 0);
 signal Motor2_speed				: std_logic_vector(3 downto 0);
@@ -92,8 +92,9 @@ begin
 
 reset <= (not reset_n);
 
-H4 <= HCount(2);
-V2 <= VCount(1);
+-- FES: H4 rises after this pixel clock edge.
+screech_ce <= '1' when HCount(2 downto 0) = "011" else '0';
+
 
 -- Generate the 3kHz clock enable used by the filter
 Enable: process(clk_6)
@@ -109,12 +110,12 @@ end process;
 
 
 -- LFSR that generates pseudo-random noise
-Noise_gen: process(Attract_n, V2)
+Noise_gen: process(Attract_n, Clk_6, v2_ce)
 begin
 	if (attract_n = '0') then
 		noise_shift <= (others => '0');
 		noise <= '0';
-	elsif rising_edge(V2) then
+	elsif rising_edge(Clk_6) and v2_ce = '1' then
 		shift_in <= not(noise_shift(6) xor noise_shift(8));
 		noise_shift <= shift_in & noise_shift(15 downto 1);
 		noise <= noise_shift(0); 
@@ -131,7 +132,7 @@ generic map( -- These values can be tweaked to tune the screech sound
 		Dec2 => 16  -- Ramp decrease rate when noise = 1
 		)
 port map(
-		Clk => H4,
+		Clk => clk_6, ce => screech_ce,
 		Noise => noise,
 		Screech_out => screech1
 		);
@@ -145,7 +146,7 @@ generic map( -- These values can be tweaked to tune the screech sound
 		Dec2 => 12  -- Ramp decrease rate when noise = 1
 		)
 port map(
-		Clk => H4,
+		Clk => clk_6, ce => screech_ce,
 		Noise => noise,
 		Screech_out => screech2
 		);
@@ -197,12 +198,20 @@ begin
 end process;	
 
 
-Motor1_latch: process(Load_n, PRAM)
+-- FES: retain the selected motor data after the decoder releases it.
+motor_data: process(clk12)
 begin
-	if Load_n(1) = '0' then
-		Motor1_speed <= PRAM(3 downto 0);
-	end if;
+    if falling_edge(clk12) then
+        if Load_n(1) = '0' then
+            Motor1_hold <= PRAM(3 downto 0);
+        end if;
+        if Load_n(2) = '0' then
+            Motor2_hold <= PRAM(3 downto 0);
+        end if;
+    end if;
 end process;
+Motor1_speed <= PRAM(3 downto 0) when Load_n(1) = '0' else Motor1_hold;
+Motor2_speed <= PRAM(3 downto 0) when Load_n(2) = '0' else Motor2_hold;
 
 Motor1: entity work.EngineSound 
 generic map( 
@@ -217,13 +226,6 @@ port map(
 		);
 	
 
-Motor2_latch: process(Load_n, PRAM)
-begin
-	if Load_n(2) = '0' then
-		Motor2_speed <= PRAM(3 downto 0);
-	end if;
-end process;
-	
 Motor2: entity work.EngineSound 
 generic map( 
 		Freq_tune => 48 -- Tuning pot for engine sound frequency

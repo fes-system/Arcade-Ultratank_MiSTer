@@ -69,7 +69,8 @@ architecture rtl of CPU_mem is
 -- Clock signals
 signal cpu_clk				: std_logic;
 signal PHI1					: std_logic;
-signal PHI2					: std_logic;
+signal PHI2 : std_logic;
+signal ce_phi1, ce_phi2 : std_logic;
 
 -- Video scan signals
 signal H256					: std_logic;
@@ -92,7 +93,8 @@ signal V8					: std_logic;
 signal NMI_n				: std_logic := '1';
 signal RW_n					: std_logic;
 signal RnW 					: std_logic;
-signal A						: std_logic_vector(15 downto 0);
+-- FES: connect the entire T65 address port. Only the low bits are decoded.
+signal A : std_logic_vector(23 downto 0);
 signal ADR					: std_logic_vector(15 downto 0);
 signal cpuDin				: std_logic_vector(7 downto 0);
 signal cpuDout				: std_logic_vector(7 downto 0);
@@ -158,10 +160,10 @@ V128 <= VCount(7);
 
 CPU: entity work.T65
 port map(
-		Enable => '1',
+		Enable => ce_phi1,
 		Mode => "00",
 		Res_n => reset_n,
-		Clk => phi1,
+		Clk => cpu_clk,
 		Rdy => '1',
 		Abort_n => '1',
 		IRQ_n => '1',
@@ -176,8 +178,7 @@ port map(
 		VDA => open,
 		VPA => open,				
 		R_W_n => RW_n,
-		A(23 downto 16) => open,
-		A(15 downto 0) => A,
+		A => A,
 		DI => cpuDin,
 		DO => cpuDout
 		);
@@ -193,16 +194,21 @@ RnW <= (not RW_n);
 NMI_n <= ((not V32) or Test);
 
 -- DFF and logic used to generate the Write_n signal
-R10: process(H1, H2)
+-- FES: update on the pixel edge that raises H1.
+R10: process(clk6)
 begin
-	if rising_edge(H1) then
-		R10_Q <= (not H2);
-	end if;
+    if rising_edge(clk6) and HCount(0) = '0' then
+        R10_Q <= not H2;
+    end if;
 end process;
 Write_n <= (phi2 and R10_Q) nand RnW;
 
 
 -- CPU clock and phase 2 clock output
+-- FES: sample after pixel-edge memory updates at each H4 transition.
+cpu_clk <= not clk12;
+ce_phi1 <= '1' when clk6 = '1' and HCount(2 downto 0) = "000" else '0';
+ce_phi2 <= '1' when clk6 = '1' and HCount(2 downto 0) = "100" else '0';
 Phi2 <= H4;
 Phi1 <= (not PHI2);
 Phi1_O <= PHI1;
@@ -210,56 +216,60 @@ Phi2_O <= PHI2;
 
 	
 -- Program ROMs
-N1: entity work.dpram generic map (11,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+N1: entity work.dpram generic map (11,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom1_cs,
 	address_a => dn_addr(10 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
 	clock_b => clk6,
 	address_b => ADR(10 downto 0),
-	q_b(3 downto 0) => rom3_dout(3 downto 0)
+	q_b => rom3_dout(3 downto 0)
 );
 
-K1: entity work.dpram generic map (11,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+K1: entity work.dpram generic map (11,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom2_cs,
 	address_a => dn_addr(10 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
 	clock_b => clk6,
 	address_b => ADR(10 downto 0),
-	q_b(3 downto 0) => rom3_dout(7 downto 4)
+	q_b => rom3_dout(7 downto 4)
 );
 		
-M1: entity work.dpram generic map (11,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+M1: entity work.dpram generic map (11,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom3_cs,
 	address_a => dn_addr(10 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
 	clock_b => clk6,
 	address_b => ADR(10 downto 0),
-	q_b(3 downto 0) => rom4_dout(3 downto 0)
+	q_b => rom4_dout(3 downto 0)
 );		
 
-L1: entity work.dpram generic map (11,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+L1: entity work.dpram generic map (11,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom4_cs,
 	address_a => dn_addr(10 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
 	clock_b => clk6,
 	address_b => ADR(10 downto 0),
-	q_b(3 downto 0) => rom4_dout(7 downto 4)
+	q_b => rom4_dout(7 downto 4)
 );
 
 -- ROM data mux
@@ -315,9 +325,9 @@ PRAM <= (not RAM_dout);
 
 
 -- Rising edge of phi2 clock latches inverted and non-inverted output of VRAM data bus into DMA and DMA_n complementary buses
-F5: process(phi2, PRAM)
+F5: process(clk12, ce_phi2, PRAM)
 begin
-	if rising_edge(phi2) then
+	if falling_edge(clk12) and ce_phi2 = '1' then
 			DMA <= PRAM;
 			DMA_n <= (not PRAM);
 	end if;
@@ -396,13 +406,18 @@ Options_Read_n <= N10_out(3);
 Inputs_n <= B2_out(3) and N10_out(0) and N10_out(1) and N10_out(2) and N10_out(3) and B2_out(3);
 
 -- DFF that creates the Attract and Attract_n signals
-R_10: process(N10_out, DBus_n, Attract)
+-- FES: capture the decoded write edge on the master clock.
+R_10: process(clk12)
+    variable previous_strobe : std_logic := '1';
 begin
-	if rising_edge(N10_out(4)) then 
-		Attract <= DBus_n(0);                  
-	end if;
-	Attract_n <= (not Attract);
+    if falling_edge(clk12) then
+        if previous_strobe = '0' and N10_out(4) = '1' then
+            Attract <= DBus_n(0);
+        end if;
+        previous_strobe := N10_out(4);
+    end if;
 end process;
+Attract_n <= not Attract;
 
 -- 9321 dual decoder at M10 creates collision reset, watchdog reset, explosion sound and input DA latch signals
 M10: process(N10_out, Adr)

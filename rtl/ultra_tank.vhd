@@ -85,6 +85,7 @@ end ultra_tank;
 architecture rtl of ultra_tank is
 
 --signal Clk_12				: std_logic;
+signal v2_ce : std_logic;
 signal Clk_6				: std_logic;
 signal Phi1 				: std_logic;
 signal Phi2					: std_logic;
@@ -191,6 +192,7 @@ rom_32_cs  <= '1' when dn_addr(13 downto 8) =  "110110"   else '0';
 		
 Vid_sync: entity work.synchronizer
 port map(
+        v2_ce => v2_ce,
 		Clk_12 => Clk_12,
 		Clk_6 => Clk_6,
 		HCount => HCount,
@@ -332,7 +334,7 @@ port map(
 		
 Input: entity work.Control_Inputs
 port map(
-		Clk6 => Clk_6,
+		Clk6 => Clk_6, Clk12 => clk_12,
 		DipSw => SW1, -- DIP switches
 		Coin1_n => Coin1_I,
 		Coin2_n => Coin2_I,
@@ -363,9 +365,10 @@ port map(
 
 	
 Sound: entity work.audio
-port map( 
+port map(
+        v2_ce => v2_ce,
 		Clk_50 => Clk_50_I,
-		Clk_6 => Clk_6,
+		Clk_6 => Clk_6, Clk12 => clk_12,
 		Reset_n => Reset_n,
 		Load_n => Load_n,
 		Fire1 => Fire1,
@@ -376,7 +379,6 @@ port map(
 		PRAM => PRAM,
 		DBus_n => not CPU_Dout,
 		HCount => HCount,
-		VCount => VCount,
 		Audio1 => Audio1_O,
 		Audio2 => Audio2_O
 		);

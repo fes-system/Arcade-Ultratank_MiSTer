@@ -18,7 +18,7 @@ use IEEE.STD_LOGIC_1164.all;
 
 entity control_inputs is 
 port(		
-			clk6					: in	std_logic;
+			clk6, clk12 : in std_logic;
 			DipSw					: in  std_logic_vector(7 downto 0);
 			Coin1_n				: in 	std_logic;
 			Coin2_n				: in	std_logic;
@@ -70,11 +70,16 @@ begin
 -- so this has been re-worked to provide individual active-low inputs
 
 --- E6 is a quad synchronous latch driving a 4 bit resistor DAC
-E6: process(Clk6, Wr_DA_Latch_n, DBus)
-begin	
-	if falling_edge(Wr_DA_Latch_n) then
-		DA_latch <= (not DBus);
-	end if;
+-- FES: capture the write strobe on the master clock.
+E6: process(clk12)
+    variable previous_write : std_logic := '1';
+begin
+    if falling_edge(clk12) then
+        if previous_write = '1' and Wr_DA_Latch_n = '0' then
+            DA_latch <= not DBus;
+        end if;
+        previous_write := Wr_DA_Latch_n;
+    end if;
 end process;
 
 -- Each joystick input goes to a comparator that compares it with a reference voltage coming from the DAC

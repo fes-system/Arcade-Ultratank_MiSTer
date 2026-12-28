@@ -112,30 +112,32 @@ Char_Addr <= DMA(5 downto 0) & V4 & V2 & V1;
 
 
 -- Background character ROMs
-H6: entity work.dpram generic map (9,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+H6: entity work.dpram generic map (9,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom_MSB_cs,
 	address_a => dn_addr(8 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
 	clock_b   => clk6,
 	address_b => char_addr,
-	q_b(3 downto 0)  => char_data(3 downto 0) 
+	q_b  => char_data(3 downto 0)
 );
 
-J6: entity work.dpram generic map (9,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+J6: entity work.dpram generic map (9,4)
 port map
 (
 	clock_a   => clk12,
 	wren_a    => dn_wr and rom_LSB_cs,
 	address_a => dn_addr(8 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
 	clock_b   => clk6,
 	address_b => char_addr,
-	q_b(3 downto 0)  => char_data(7 downto 4) 
+	q_b  => char_data(7 downto 4)
 );
 	
 	
@@ -194,23 +196,18 @@ begin
 end process;
 
 
-LK9_10: process(Load_n, PRAM)
+-- FES: sample the decoder's rising load edges after the pixel update.
+LK9_10: process(clk12)
+    variable previous_load : std_logic_vector(4 downto 1) := (others => '1');
 begin
-	if rising_edge(Load_n(1)) then
-		Obj_bus(1) <= (not PRAM(7));
-	end if;
-	
-	if rising_edge(Load_n(2)) then
-		Obj_bus(2) <= (not PRAM(7));
-	end if;
-	
-	if rising_edge(Load_n(3)) then
-		Obj_bus(3) <= (not PRAM(7));
-	end if;
-	
-	if rising_edge(Load_n(4)) then
-		Obj_bus(4) <= (not PRAM(7));
-	end if;
+    if falling_edge(clk12) then
+        for index in 1 to 4 loop
+            if Load_n(index) = '1' and previous_load(index) = '0' then
+                Obj_bus(index) <= not PRAM(7);
+            end if;
+        end loop;
+        previous_load := Load_n(4 downto 1);
+    end if;
 end process;
 
 K9(4) <= Obj_bus(4) nand Object(4);
@@ -230,7 +227,7 @@ port map
 
 	clock_b => clk6,
 	address_b => J10_addr,
-	q_b => J10_Q 
+	q_b => J10_Q
 );
 
 -- 74LS273 octal flip-flop with asynchronous clear at H10		

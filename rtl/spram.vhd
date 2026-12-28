@@ -1,90 +1,37 @@
-LIBRARY ieee;
-USE ieee.std_logic_1164.all;
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- FES: infer Ultra Tank's 128-byte and 1 KiB RAMs without Cyclone III IP.
+-- Each access takes one edge and a write returns the new byte.
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
 
-LIBRARY altera_mf;
-USE altera_mf.all;
+entity spram is
+    generic (
+        widthad_a : natural;
+        width_a : natural := 8
+    );
+    port (
+        address : in std_logic_vector(widthad_a-1 downto 0);
+        clock : in std_logic;
+        data : in std_logic_vector(width_a-1 downto 0);
+        wren : in std_logic;
+        q : out std_logic_vector(width_a-1 downto 0)
+    );
+end entity;
 
-ENTITY spram IS
-	GENERIC
-	(
-		init_file			: string := "";
-		widthad_a			: natural;
-		width_a				: natural := 8;
-    outdata_reg_a : string := "UNREGISTERED"
-	);
-	PORT
-	(
-		address		: IN STD_LOGIC_VECTOR (widthad_a-1 DOWNTO 0);
-		clock		: IN STD_LOGIC ;
-		data		: IN STD_LOGIC_VECTOR (width_a-1 DOWNTO 0);
-		wren		: IN STD_LOGIC ;
-		q		: OUT STD_LOGIC_VECTOR (width_a-1 DOWNTO 0)
-	);
-END spram;
-
-
-ARCHITECTURE SYN OF spram IS
-
-	SIGNAL sub_wire0	: STD_LOGIC_VECTOR (width_a-1 DOWNTO 0);
-
-
-
-	COMPONENT altsyncram
-	GENERIC (
-		clock_enable_input_a		: STRING;
-		clock_enable_output_a		: STRING;
-		init_file		: STRING;
-		intended_device_family		: STRING;
-		lpm_hint		: STRING;
-		lpm_type		: STRING;
-		numwords_a		: NATURAL;
-		operation_mode		: STRING;
-		outdata_aclr_a		: STRING;
-		outdata_reg_a		: STRING;
-		power_up_uninitialized		: STRING;
-		read_during_write_mode_port_a		: STRING;
-		widthad_a		: NATURAL;
-		width_a		: NATURAL;
-		width_byteena_a		: NATURAL
-	);
-	PORT (
-			wren_a	: IN STD_LOGIC ;
-			clock0	: IN STD_LOGIC ;
-			address_a	: IN STD_LOGIC_VECTOR (widthad_a-1 DOWNTO 0);
-			q_a	: OUT STD_LOGIC_VECTOR (width_a-1 DOWNTO 0);
-			data_a	: IN STD_LOGIC_VECTOR (width_a-1 DOWNTO 0)
-	);
-	END COMPONENT;
-
-BEGIN
-	q    <= sub_wire0(width_a-1 DOWNTO 0);
-
-	altsyncram_component : altsyncram
-	GENERIC MAP (
-		clock_enable_input_a => "BYPASS",
-		clock_enable_output_a => "BYPASS",
-		init_file => init_file,
-		intended_device_family => "Cyclone III",
-		lpm_hint => "ENABLE_RUNTIME_MOD=NO",
-		lpm_type => "altsyncram",
-		numwords_a => 2**widthad_a,
-		operation_mode => "SINGLE_PORT",
-		outdata_aclr_a => "NONE",
-		outdata_reg_a => outdata_reg_a,
-		power_up_uninitialized => "FALSE",
-		read_during_write_mode_port_a => "NEW_DATA_NO_NBE_READ",
-		widthad_a => widthad_a,
-		width_a => width_a,
-		width_byteena_a => 1
-	)
-	PORT MAP (
-		wren_a => wren,
-		clock0 => clock,
-		address_a => address,
-		data_a => data,
-		q_a => sub_wire0
-	);
-
-
-
-END SYN;
+architecture rtl of spram is
+    type ram_t is array (0 to 2**widthad_a-1) of std_logic_vector(width_a-1 downto 0);
+    signal ram : ram_t := (others => (others => '0'));
+begin
+    process (clock)
+    begin
+        if rising_edge(clock) then
+            if wren = '1' then
+                ram(to_integer(unsigned(address))) <= data;
+                q <= data;
+            else
+                q <= ram(to_integer(unsigned(address)));
+            end if;
+        end if;
+    end process;
+end architecture;

@@ -48,7 +48,6 @@ signal Motor_Clk				: std_logic;
 
 signal Counter_A				: std_logic;
 signal Counter_B 				: unsigned(2 downto 0);
-signal Counter_A_clk			: std_logic;
 
 signal Motor_prefilter 		: unsigned(1 downto 0);
 signal Motor_filter_t1 		: unsigned(3 downto 0);
@@ -130,19 +129,23 @@ end process;
 
 -- 7492 counter with XOR on two of the outputs creates lumpy engine sound from smooth pulse train
 -- 7492 has two sections, one div-by-2 and one div-by-6.
-Engine_counter: process(motor_clk, counter_A_clk, counter_B, reset)
+-- FES: sample the motor pulse on the 6 MHz edge before the next
+-- enabled filter sample. The XOR rises on 0->1, 2->3 and 5->6.
+Engine_counter: process(clk_6, reset)
 begin
-	if reset = '1' then
-		Counter_B <= (others => '0');
-	elsif rising_edge(motor_clk) then
-		Counter_B <= Counter_B + '1';
-	end if;
-	Counter_A_clk <= Counter_B(0) xor Counter_B(2);
-	if reset = '1' then		
-		Counter_A <= '0';
-	elsif rising_edge(counter_A_clk) then 
-		Counter_A <= (not Counter_A);
-	end if;
+    if reset = '1' then
+        Counter_B <= (others => '0');
+        Counter_A <= '0';
+    elsif rising_edge(clk_6) then
+        if Motor_Clk = '0' and ramp_count <= ramp_term then
+            Counter_B <= Counter_B + 1;
+            case Counter_B is
+                when "000" | "010" | "101" =>
+                    Counter_A <= not Counter_A;
+                when others => null;
+            end case;
+        end if;
+    end if;
 end process;
 motor_prefilter <= ('0' & Counter_B(2)) + ('0' & Counter_B(1)) + ('0' & Counter_A);
 

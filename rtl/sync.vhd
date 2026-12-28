@@ -21,7 +21,8 @@ use IEEE.STD_LOGIC_UNSIGNED.all;
 entity synchronizer is 
 port(		
 			clk_12		: in	std_logic;
-			clk_6			: buffer	std_logic;
+			v2_ce : out std_logic;
+			clk_6			: buffer	std_logic := '0'; -- FES: start the toggle divider in a known state.
 			hcount		: out	std_logic_vector(8 downto 0);
 			vcount		: out	std_logic_vector(7 downto 0);
 		   hsync			: out	std_logic;
@@ -72,7 +73,8 @@ signal vreset_n		: std_logic := '0';
 
 signal hblank_int		: std_logic := '0';
 signal hsync_int		: std_logic := '0';
-signal hsync_n			: std_logic := '1';
+signal hsync_n : std_logic := '1';
+signal previous_hsync : std_logic := '0';
 signal hsync_reset 	: std_logic := '0';
 
 
@@ -99,39 +101,66 @@ begin
 	end if;
 end process;
 
--- Vertical counter is 8 bits, clocked by the rising edge of HSync at the end of each horizontal line
-V_count: process(hsync_int)
+-- FES: the next vertical counter transition raises V2 at this pixel edge.
+v2_ce <= '1' when hblank_int = '1' and hsync_int = '0' and
+    h_counter(5 downto 0) = "100111" and vreset_n = '1' and
+    v_counter(1 downto 0) = "01" else '0';
+
+-- FES: use the pixel clock and predict the raster counter edges.
+raster_edges: process(clk_6)
+    variable next_blank, next_sync : std_logic;
 begin
-	if rising_edge(Hsync_int) then
-		if vreset_n = '0' then
-			v_counter <= (others => '0');
-		else
-			v_counter <= v_counter + '1';
-		end if;
-	end if;
+    if rising_edge(clk_6) then
+        next_blank := hblank_int;
+        next_sync := hsync_int;
+        if h_counter = "011111111" then
+            next_blank := '0';
+        elsif h_counter(4 downto 0) = "11111" then
+            next_blank := not (h_counter(8) or h_counter(6));
+        end if;
+        if next_blank = '0' then
+            next_sync := '0';
+        elsif h_counter(2 downto 0) = "111" then
+            next_sync := h_counter(5);
+        end if;
+        hblank_int <= next_blank;
+        hsync_int <= next_sync;
+        hsync_n <= not next_sync;
+        if hsync_int = '0' and next_sync = '1' then
+            if vreset_n = '0' then
+                v_counter <= (others => '0');
+            else
+                v_counter <= v_counter + '1';
+            end if;
+        end if;
+    end if;
+end process;
+
+-- FES: capture after the PROM read and horizontal sync edge settle.
+sync_register: process(clk_12)
+begin
+    if falling_edge(clk_12) then
+        if previous_hsync = '1' and hsync_int = '0' then
+            sync_reg <= sync_bus;
+        end if;
+        previous_hsync <= hsync_int;
+    end if;
 end process;
 
 -- Many Atari raster games use a prom to decode vertical sync signals
 -- This could be replaced by combinatorial logic
-P8: entity work.dpram generic map (9,8)
+-- FES: infer only the connected PROM bits and map the full read port.
+P8: entity work.dpram generic map (9,4)
 port map(
 	clock_a   => clk_12,
 	wren_a    => dn_wr and rom_sync_prom_cs,
 	address_a => dn_addr(8 downto 0),
-	data_a    => dn_data,
+	data_a    => dn_data(3 downto 0),
 
-	clock_b => clk_12, 
+	clock_b => clk_12,
 	address_b => '1' & sync_reg(3) & V128 & V64 & V32 & V16 & V8 & V4 & V2,
-	q_b(3 downto 0) => sync_bus
+	q_b => sync_bus
 		);
-
--- Register fed by the sync PROM, in the original hardware this also creates the complements of these signals
-sync_register: process(hsync_n)
-begin
-	if rising_edge(hsync_n) then
-		sync_reg <= sync_bus;
-	end if;
-end process;
 
 -- Outputs of sync PROM
 vblank_s <= sync_reg(3);
@@ -140,31 +169,6 @@ vreset <= sync_reg(2);
 vreset_n <= not sync_reg(2);
 vblank <= sync_reg(1);
 vsync <= sync_reg(0);
-
--- A pair of D type flip-flops that generate the HBlank and HSync signals
-HBlank_gen: process(H256_n, H32)
-begin	
-	if H256_n = '0' then	
-		hblank_int <= '0';
-	else
-		if rising_edge(H32) then
-			hblank_int <= not H64;
-		end if;
-	end if;
-end process;
-
-HSync_gen: process(hblank_int, H8) 
-begin
-	if hblank_int = '0' then
-		hsync_int <= '0';
-		hsync_n <= '1';
-	else
-		if rising_edge(H8) then
-			hsync_int <= H32;
-			hsync_n <= (not H32);
-		end if;
-	end if;
-end process;
 
 -- Assign various signals
 H1 <= h_counter(0);
