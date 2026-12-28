@@ -22,7 +22,7 @@ entity synchronizer is
 port(		
 			clk_12		: in	std_logic;
 			v2_ce : out std_logic;
-			clk_6			: buffer	std_logic := '0'; -- FES: start the toggle divider in a known state.
+			clk_6 : in std_logic; -- FES: 6 MHz output of the board-referenced PLL.
 			hcount		: out	std_logic_vector(8 downto 0);
 			vcount		: out	std_logic_vector(7 downto 0);
 		   hsync			: out	std_logic;
@@ -79,14 +79,6 @@ signal hsync_reset 	: std_logic := '0';
 
 
 begin
-
-Divider: process(clk_12)
-begin
-	if rising_edge(clk_12) then
-		Clk_6 <= (not Clk_6);
-	end if;
-end process;
-		
 
 -- Horizontal counter is 8 bits long plus additional flip flop. The last 4 bit IC in the chain resets to 0010 so total count resets to 128 
 -- using only the last three count states

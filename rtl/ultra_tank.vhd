@@ -72,7 +72,8 @@ port(
 		vblank_O		: out std_logic;
 			
 		clk_12		: in std_logic;
-		clk_6_O		: out std_logic;
+		clk_6_I : in std_logic;
+		clk_6_O : out std_logic;
 
 		-- signals that carry the ROM data from the MiSTer disk
 		dn_addr        : in  std_logic_vector(15 downto 0);
@@ -190,6 +191,8 @@ rom_32_cs  <= '1' when dn_addr(13 downto 8) =  "110110"   else '0';
 --		);
 		
 		
+clk_6 <= clk_6_I;
+
 Vid_sync: entity work.synchronizer
 port map(
         v2_ce => v2_ce,

@@ -18,7 +18,7 @@ wire        ioctl_download;
 wire videowht,videoblk,compositesync,lamp1,lamp2;
 wire [6:0] audio1;
 wire [6:0] audio2;
-wire clk_24,clk_12,CLK_VIDEO_2;
+wire clk_24,clk_12,clk_6,CLK_VIDEO_2;
 wire clk_sys,locked;
 wire hblank, vblank;
 wire hs, vs;
@@ -223,6 +223,7 @@ ultra_tank ultra_tank(
 	.hblank_O(hblank),
 	.vblank_O(vblank),
 	.clk_12(clk_12),
+	.clk_6_I(clk_6),
 	.clk_6_O(CLK_VIDEO_2),
 	.SW1(SW1)
 	);
@@ -295,7 +296,8 @@ pll pll (
 	.rst(0),
 	.locked 		( locked    ),        // PLL is running stable
 	.outclk_0	( clk_24	),        // 24 MHz
-	.outclk_1	( clk_12	)        // 12 MHz
+	.outclk_1	( clk_12	),       // 12 MHz
+	.outclk_2	( clk_6	)         // 6 MHz from the same PLL
 	 );
 
 assign clk_sys=clk_12;
