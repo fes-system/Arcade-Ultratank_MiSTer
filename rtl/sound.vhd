@@ -43,7 +43,7 @@ architecture rtl of audio is
 
 signal reset						: std_logic;
 
-signal H4							: std_logic;
+signal screech_ce : std_logic;
 signal V2							: std_logic;
 
 signal Noise						: std_logic;
@@ -92,7 +92,8 @@ begin
 
 reset <= (not reset_n);
 
-H4 <= HCount(2);
+-- FES: H4 rises after this pixel clock edge.
+screech_ce <= '1' when HCount(2 downto 0) = "011" else '0';
 V2 <= VCount(1);
 
 -- Generate the 3kHz clock enable used by the filter
@@ -131,7 +132,7 @@ generic map( -- These values can be tweaked to tune the screech sound
 		Dec2 => 16  -- Ramp decrease rate when noise = 1
 		)
 port map(
-		Clk => H4,
+		Clk => clk_6, ce => screech_ce,
 		Noise => noise,
 		Screech_out => screech1
 		);
@@ -145,7 +146,7 @@ generic map( -- These values can be tweaked to tune the screech sound
 		Dec2 => 12  -- Ramp decrease rate when noise = 1
 		)
 port map(
-		Clk => H4,
+		Clk => clk_6, ce => screech_ce,
 		Noise => noise,
 		Screech_out => screech2
 		);
