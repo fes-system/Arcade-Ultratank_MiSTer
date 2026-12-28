@@ -21,6 +21,7 @@ use IEEE.STD_LOGIC_UNSIGNED.all;
 entity synchronizer is 
 port(		
 			clk_12		: in	std_logic;
+			v2_ce : out std_logic;
 			clk_6			: buffer	std_logic := '0'; -- FES: start the toggle divider in a known state.
 			hcount		: out	std_logic_vector(8 downto 0);
 			vcount		: out	std_logic_vector(7 downto 0);
@@ -98,6 +99,11 @@ begin
 		end if;
 	end if;
 end process;
+
+-- FES: the next vertical counter transition raises V2 at this pixel edge.
+v2_ce <= '1' when hblank_int = '1' and hsync_int = '0' and
+    h_counter(5 downto 0) = "100111" and vreset_n = '1' and
+    v_counter(1 downto 0) = "01" else '0';
 
 -- FES: use the pixel clock and predict the raster counter edges.
 raster_edges: process(clk_6)

@@ -22,7 +22,7 @@ use IEEE.STD_LOGIC_UNSIGNED.all;
 entity audio is 
 port(		
 			Clk_50				: in	std_logic;
-			Clk_6					: in  std_logic;
+			Clk_6, v2_ce : in std_logic;
 			Reset_n				: in	std_logic;
 			Load_n				: in	std_logic_vector(8 downto 1);
 			Fire1					: in  std_logic;
@@ -33,7 +33,6 @@ port(
 			PRAM					: in	std_logic_vector(7 downto 0);
 			DBus_n				: in  std_logic_vector(7 downto 0);
 			HCount				: in  std_logic_vector(8 downto 0);
-			VCount				: in  std_logic_vector(7 downto 0);
 			Audio1				: out std_logic_vector(6 downto 0);
 			Audio2	   		: out std_logic_vector(6 downto 0)
 		);
@@ -44,7 +43,7 @@ architecture rtl of audio is
 signal reset						: std_logic;
 
 signal screech_ce : std_logic;
-signal V2							: std_logic;
+
 
 signal Noise						: std_logic;
 signal Noise_Shift				: std_logic_vector(15 downto 0);
@@ -94,7 +93,7 @@ reset <= (not reset_n);
 
 -- FES: H4 rises after this pixel clock edge.
 screech_ce <= '1' when HCount(2 downto 0) = "011" else '0';
-V2 <= VCount(1);
+
 
 -- Generate the 3kHz clock enable used by the filter
 Enable: process(clk_6)
@@ -110,12 +109,12 @@ end process;
 
 
 -- LFSR that generates pseudo-random noise
-Noise_gen: process(Attract_n, V2)
+Noise_gen: process(Attract_n, Clk_6, v2_ce)
 begin
 	if (attract_n = '0') then
 		noise_shift <= (others => '0');
 		noise <= '0';
-	elsif rising_edge(V2) then
+	elsif rising_edge(Clk_6) and v2_ce = '1' then
 		shift_in <= not(noise_shift(6) xor noise_shift(8));
 		noise_shift <= shift_in & noise_shift(15 downto 1);
 		noise <= noise_shift(0); 
