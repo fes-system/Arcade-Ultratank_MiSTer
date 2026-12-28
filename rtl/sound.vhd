@@ -22,7 +22,7 @@ use IEEE.STD_LOGIC_UNSIGNED.all;
 entity audio is 
 port(		
 			Clk_50				: in	std_logic;
-			Clk_6, v2_ce : in std_logic;
+			Clk_6, Clk12, v2_ce : in std_logic;
 			Reset_n				: in	std_logic;
 			Load_n				: in	std_logic_vector(8 downto 1);
 			Fire1					: in  std_logic;
@@ -54,6 +54,7 @@ signal Explosion					: std_logic_vector(3 downto 0);
 
 signal Mtr1_Freq					: std_logic_vector(3 downto 0);
 signal Mtr2_Freq					: std_logic_vector(3 downto 0);
+signal Motor1_hold, Motor2_hold : std_logic_vector(3 downto 0);
 signal Motor1_speed				: std_logic_vector(3 downto 0);
 signal Motor1_snd					: std_logic_vector(5 downto 0);
 signal Motor2_speed				: std_logic_vector(3 downto 0);
@@ -197,12 +198,20 @@ begin
 end process;	
 
 
-Motor1_latch: process(Load_n, PRAM)
+-- FES: retain the selected motor data after the decoder releases it.
+motor_data: process(clk12)
 begin
-	if Load_n(1) = '0' then
-		Motor1_speed <= PRAM(3 downto 0);
-	end if;
+    if falling_edge(clk12) then
+        if Load_n(1) = '0' then
+            Motor1_hold <= PRAM(3 downto 0);
+        end if;
+        if Load_n(2) = '0' then
+            Motor2_hold <= PRAM(3 downto 0);
+        end if;
+    end if;
 end process;
+Motor1_speed <= PRAM(3 downto 0) when Load_n(1) = '0' else Motor1_hold;
+Motor2_speed <= PRAM(3 downto 0) when Load_n(2) = '0' else Motor2_hold;
 
 Motor1: entity work.EngineSound 
 generic map( 
@@ -217,13 +226,6 @@ port map(
 		);
 	
 
-Motor2_latch: process(Load_n, PRAM)
-begin
-	if Load_n(2) = '0' then
-		Motor2_speed <= PRAM(3 downto 0);
-	end if;
-end process;
-	
 Motor2: entity work.EngineSound 
 generic map( 
 		Freq_tune => 48 -- Tuning pot for engine sound frequency

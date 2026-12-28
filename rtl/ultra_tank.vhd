@@ -368,7 +368,7 @@ Sound: entity work.audio
 port map(
         v2_ce => v2_ce,
 		Clk_50 => Clk_50_I,
-		Clk_6 => Clk_6,
+		Clk_6 => Clk_6, Clk12 => clk_12,
 		Reset_n => Reset_n,
 		Load_n => Load_n,
 		Fire1 => Fire1,
