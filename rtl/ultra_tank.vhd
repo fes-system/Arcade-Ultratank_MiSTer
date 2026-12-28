@@ -334,7 +334,7 @@ port map(
 		
 Input: entity work.Control_Inputs
 port map(
-		Clk6 => Clk_6,
+		Clk6 => Clk_6, Clk12 => clk_12,
 		DipSw => SW1, -- DIP switches
 		Coin1_n => Coin1_I,
 		Coin2_n => Coin2_I,

@@ -406,13 +406,18 @@ Options_Read_n <= N10_out(3);
 Inputs_n <= B2_out(3) and N10_out(0) and N10_out(1) and N10_out(2) and N10_out(3) and B2_out(3);
 
 -- DFF that creates the Attract and Attract_n signals
-R_10: process(N10_out, DBus_n, Attract)
+-- FES: capture the decoded write edge on the master clock.
+R_10: process(clk12)
+    variable previous_strobe : std_logic := '1';
 begin
-	if rising_edge(N10_out(4)) then 
-		Attract <= DBus_n(0);                  
-	end if;
-	Attract_n <= (not Attract);
+    if falling_edge(clk12) then
+        if previous_strobe = '0' and N10_out(4) = '1' then
+            Attract <= DBus_n(0);
+        end if;
+        previous_strobe := N10_out(4);
+    end if;
 end process;
+Attract_n <= not Attract;
 
 -- 9321 dual decoder at M10 creates collision reset, watchdog reset, explosion sound and input DA latch signals
 M10: process(N10_out, Adr)
