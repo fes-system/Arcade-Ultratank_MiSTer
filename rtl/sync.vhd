@@ -73,7 +73,8 @@ signal vreset_n		: std_logic := '0';
 
 signal hblank_int		: std_logic := '0';
 signal hsync_int		: std_logic := '0';
-signal hsync_n			: std_logic := '1';
+signal hsync_n : std_logic := '1';
+signal previous_hsync : std_logic := '0';
 signal hsync_reset 	: std_logic := '0';
 
 
@@ -132,9 +133,17 @@ begin
                 v_counter <= v_counter + '1';
             end if;
         end if;
-        if hsync_int = '1' and next_sync = '0' then
+    end if;
+end process;
+
+-- FES: capture after the PROM read and horizontal sync edge settle.
+sync_register: process(clk_12)
+begin
+    if falling_edge(clk_12) then
+        if previous_hsync = '1' and hsync_int = '0' then
             sync_reg <= sync_bus;
         end if;
+        previous_hsync <= hsync_int;
     end if;
 end process;
 
