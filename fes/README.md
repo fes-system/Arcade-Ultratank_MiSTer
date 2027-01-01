@@ -17,3 +17,5 @@ High scores are not saved.
   Only connected PROM bits are stored. The T65 address bus is connected
   at full width and the video divider starts at zero.
 - Unused DDR and display controls are tied off.
+- A pad drives the game: fire on A (bottom), Start and Select start one
+  and two players, and R is the coin. Upstream names no pad buttons.
