@@ -211,8 +211,8 @@ ultra_tank ultra_tank(
 	.JoyY_Bk_I( ~JoyY_Bk ),
 	.JoyZ_Fw_I( ~JoyZ_Fw ),
 	.JoyZ_Bk_I( ~JoyZ_Bk ),
-	.FireA_I(m_fire),
-	.FireB_I(m_fire_2),
+	.FireA_I(~m_fire),
+	.FireB_I(~m_fire_2),
 	
 	.Test_I	(~status[13]),
 	.Slam_I (1'b1),
