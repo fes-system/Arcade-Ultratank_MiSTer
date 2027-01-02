@@ -367,7 +367,8 @@ Display_n <= (not WRAM) and B2_out(1);
 RAM_n <= (Display_n or RnW);
 
 
-D4_8 <= not ( (not B2_out(4)) and (not Adr(7)) and (Write_n nand (Phi2 nand RW_n)));
+-- FES: the CPU samples its data bus just after phi 2 falls, so a read must not end with phi 2.
+D4_8 <= not ( (not B2_out(4)) and (not Adr(7)) and (Write_n nand RnW));
 
 N10_in <= D4_8 & RnW & Adr(6 downto 5);
 N10: process(N10_in)
